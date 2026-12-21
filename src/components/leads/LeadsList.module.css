@@ -345,6 +345,14 @@
     grid-row: 2;
   }
 }
+.customer {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.customer:hover strong {
+  color: var(--color-primary);
+}
 
 @media (max-width: 420px) {
   .heading {

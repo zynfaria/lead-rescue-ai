@@ -1,0 +1,277 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import styles from "./LeadDetail.module.css";
+
+type LeadDetailProps = {
+  id: string;
+};
+
+type Lead = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  service: string | null;
+  priority: string | null;
+  status: string | null;
+  created_at: string;
+};
+
+export default function LeadDetail({ id }: LeadDetailProps) {
+  const [lead, setLead] = useState<Lead | null>(null);
+  const [status, setStatus] = useState("New");
+  const [priority, setPriority] = useState("Normal");
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchLead() {
+      setLoading(true);
+      setError("");
+
+      const { data, error } = await supabase
+        .from("leads")
+        .select(
+          "id, name, email, phone, service, priority, status, created_at"
+        )
+        .eq("id", id)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (error) {
+        setError(error.message);
+        setLead(null);
+      } else if (!data) {
+        setError("This customer record could not be found.");
+        setLead(null);
+      } else {
+        const customer = data as Lead;
+
+        setLead(customer);
+        setStatus(customer.status || "New");
+        setPriority(customer.priority || "Normal");
+      }
+
+      setLoading(false);
+    }
+
+    fetchLead();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (loading) {
+    return (
+      <div className={styles.notFound}>
+        <p>Loading customer details...</p>
+      </div>
+    );
+  }
+
+  if (error || !lead) {
+    return (
+      <div className={styles.notFound}>
+        <h2>Unable to load customer</h2>
+        <p>{error || "Customer record not found."}</p>
+        <a href="/dashboard/leads">Back to all leads</a>
+      </div>
+    );
+  }
+
+  const createdDate = new Date(lead.created_at).toLocaleDateString(
+    "en-US",
+    {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }
+  );
+
+  const firstName = lead.name.split(" ")[0];
+  const service = lead.service || "Not specified";
+
+  return (
+    <div className={styles.page}>
+      <a href="/dashboard/leads" className={styles.backLink}>
+        ← Back to all leads
+      </a>
+
+      <div className={styles.heading}>
+        <div>
+          <div className={styles.eyebrow}>CUSTOMER RECORD</div>
+          <h1>{lead.name}</h1>
+          <p>Customer inquiry received on {createdDate}</p>
+        </div>
+        <span className={styles.sampleLabel}>LIVE DATABASE</span>
+      </div>
+
+      <div className={styles.layout}>
+        <div className={styles.mainColumn}>
+          <section className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h2>Customer information</h2>
+            </div>
+
+            <div className={styles.contactGrid}>
+              <div>
+                <span className={styles.fieldLabel}>EMAIL ADDRESS</span>
+                {lead.email ? (
+                  <a href={`mailto:${lead.email}`}>{lead.email}</a>
+                ) : (
+                  <strong>Not provided</strong>
+                )}
+              </div>
+
+              <div>
+                <span className={styles.fieldLabel}>PHONE NUMBER</span>
+                {lead.phone ? (
+                  <a href={`tel:${lead.phone}`}>{lead.phone}</a>
+                ) : (
+                  <strong>Not provided</strong>
+                )}
+              </div>
+
+              <div>
+                <span className={styles.fieldLabel}>REQUESTED SERVICE</span>
+                <strong>{service}</strong>
+              </div>
+
+              <div>
+                <span className={styles.fieldLabel}>DATE RECEIVED</span>
+                <strong>{createdDate}</strong>
+              </div>
+            </div>
+          </section>
+
+          <section className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h2>Customer request</h2>
+            </div>
+            <p className={styles.description}>
+              No additional request description is available yet.
+            </p>
+          </section>
+
+          <section className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h2>Conversation history</h2>
+              <span className={styles.comingSoon}>
+                INTEGRATION COMING SOON
+              </span>
+            </div>
+
+            <div className={styles.emptyState}>
+              <div className={styles.emptyIcon}>✉</div>
+              <strong>No conversations yet</strong>
+              <p>
+                Customer messages and replies will appear here when your
+                communication channels are connected.
+              </p>
+            </div>
+          </section>
+
+          <section className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h2>Internal notes</h2>
+            </div>
+
+            <textarea
+              className={styles.notes}
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              placeholder="Add important details about this customer..."
+              rows={4}
+            />
+
+            <p className={styles.noteHint}>
+              Notes are temporarily stored in this page.
+            </p>
+          </section>
+        </div>
+
+        <aside className={styles.sideColumn}>
+          <section className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h2>Lead management</h2>
+            </div>
+
+            <label className={styles.controlLabel}>
+              Lead status
+              <select
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              >
+                <option>New</option>
+                <option>Contacted</option>
+                <option>Qualified</option>
+                <option>Converted</option>
+                <option>Lost</option>
+              </select>
+            </label>
+
+            <label className={styles.controlLabel}>
+              Priority
+              <select
+                value={priority}
+                onChange={(event) => setPriority(event.target.value)}
+              >
+                <option>Urgent</option>
+                <option>High</option>
+                <option>Normal</option>
+              </select>
+            </label>
+          </section>
+
+          <section className={styles.aiCard}>
+            <div className={styles.aiHeading}>
+              <span>✦</span>
+              <h2>AI assistant</h2>
+            </div>
+
+            <span className={styles.aiLabel}>SUGGESTED NEXT ACTION</span>
+            <p>
+              Review this customer's request and contact them to arrange
+              assistance.
+            </p>
+
+            <div className={styles.aiTip}>
+              <strong>Suggested response</strong>
+              <p>
+                Hi {firstName}, thanks for contacting us. We've received
+                your request for {service.toLowerCase()}. Could you share
+                a little more detail so we can assist you?
+              </p>
+            </div>
+
+            <span className={styles.aiDisclaimer}>
+              Example suggestion — not automatically sent.
+            </span>
+          </section>
+
+          <section className={styles.card}>
+            <div className={styles.cardHeader}>
+              <h2>Next follow-up</h2>
+            </div>
+
+            <p className={styles.followUpText}>
+              No follow-up scheduled.
+            </p>
+
+            <span className={styles.followUpHint}>
+              Follow-up scheduling will be added in the next step.
+            </span>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
