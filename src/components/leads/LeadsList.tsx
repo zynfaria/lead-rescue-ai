@@ -3,6 +3,7 @@
 
 import { useMemo, useState } from "react";
 import styles from "./LeadsList.module.css";
+import Link from "next/link";
 
 type LeadStatus = "New" | "Contacted" | "Qualified" | "Converted" | "Lost";
 type LeadPriority = "Urgent" | "High" | "Normal";
@@ -200,7 +201,11 @@ export default function LeadsList() {
         <div className={styles.leadList}>
           {filteredLeads.map((lead) => (
             <div className={styles.leadRow} key={lead.id}>
-              <div className={styles.customer}>
+
+              <Link
+                href={`/dashboard/leads/${lead.id}`}
+                className={styles.customer}
+              >
                 <div className={styles.avatar}>
                   {lead.name.split(" ").map((part) => part[0]).join("")}
                 </div>
@@ -209,7 +214,8 @@ export default function LeadsList() {
                   <span>{lead.email}</span>
                   <small>{lead.phone}</small>
                 </div>
-              </div>
+              </Link>
+
 
               <div className={styles.service}>{lead.service}</div>
 
