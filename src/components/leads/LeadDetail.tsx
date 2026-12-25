@@ -29,7 +29,9 @@ export default function LeadDetail({ id }: LeadDetailProps) {
   const [priority, setPriority] = useState("Normal");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +51,6 @@ export default function LeadDetail({ id }: LeadDetailProps) {
       if (cancelled) return;
 
       if (error) {
-        console.error("Failed to fetch customer:", error);
         setError(error.message);
         setLead(null);
       } else if (!data) {
@@ -73,6 +74,41 @@ export default function LeadDetail({ id }: LeadDetailProps) {
     };
   }, [id, supabase]);
 
+  async function saveChanges() {
+    if (!lead || saving) return;
+
+    setSaving(true);
+    setError("");
+    setSaveMessage("");
+
+    const { data, error } = await supabase
+      .from("leads")
+      .update({
+        status,
+        priority,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", lead.id)
+      .select(
+        "id, name, email, phone, service, priority, status, created_at"
+      )
+      .single();
+
+    if (error) {
+      console.error("Failed to update customer:", error);
+      setError(error.message);
+    } else if (data) {
+      const updatedLead = data as Lead;
+
+      setLead(updatedLead);
+      setStatus(updatedLead.status || "New");
+      setPriority(updatedLead.priority || "Normal");
+      setSaveMessage("Customer information saved successfully.");
+    }
+
+    setSaving(false);
+  }
+
   if (loading) {
     return (
       <div className={styles.notFound}>
@@ -81,15 +117,17 @@ export default function LeadDetail({ id }: LeadDetailProps) {
     );
   }
 
-  if (error || !lead) {
+  if (error && !lead) {
     return (
       <div className={styles.notFound}>
         <h2>Unable to load customer</h2>
-        <p>{error || "Customer record not found."}</p>
+        <p>{error}</p>
         <Link href="/dashboard/leads">Back to all leads</Link>
       </div>
     );
   }
+
+  if (!lead) return null;
 
   const createdDate = new Date(lead.created_at).toLocaleDateString(
     "en-US",
@@ -102,6 +140,10 @@ export default function LeadDetail({ id }: LeadDetailProps) {
 
   const firstName = lead.name.split(" ")[0];
   const service = lead.service || "Not specified";
+
+  const hasChanges =
+    status !== (lead.status || "New") ||
+    priority !== (lead.priority || "Normal");
 
   return (
     <div className={styles.page}>
@@ -212,7 +254,10 @@ export default function LeadDetail({ id }: LeadDetailProps) {
               Lead status
               <select
                 value={status}
-                onChange={(event) => setStatus(event.target.value)}
+                onChange={(event) => {
+                  setStatus(event.target.value);
+                  setSaveMessage("");
+                }}
               >
                 <option>New</option>
                 <option>Contacted</option>
@@ -224,15 +269,44 @@ export default function LeadDetail({ id }: LeadDetailProps) {
 
             <label className={styles.controlLabel}>
               Priority
+
               <select
+                className={
+                  priority === "Urgent"
+                    ? styles.priorityUrgent
+                    : priority === "High"
+                      ? styles.priorityHigh
+                      : styles.priorityNormal
+                }
                 value={priority}
-                onChange={(event) => setPriority(event.target.value)}
+                onChange={(event) => {
+                  setPriority(event.target.value);
+                  setSaveMessage("");
+                }}
               >
                 <option>Urgent</option>
                 <option>High</option>
                 <option>Normal</option>
               </select>
+
             </label>
+
+            <button
+              type="button"
+              className={styles.saveButton}
+              onClick={saveChanges}
+              disabled={saving || !hasChanges}
+            >
+              {saving ? "Saving..." : "Save changes"}
+            </button>
+
+            {saveMessage && (
+              <p className={styles.saveSuccess}>{saveMessage}</p>
+            )}
+
+            {error && (
+              <p className={styles.saveError}>{error}</p>
+            )}
           </section>
 
           <section className={styles.aiCard}>
