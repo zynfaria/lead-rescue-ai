@@ -213,9 +213,30 @@
   font-weight: 600;
 }
 
+
 .urgent {
   background: #fff0ed;
-  color: #c76558;
+  color: #c83232;
+  border: 1px solid #ef8e80;
+  animation: urgentPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes urgentPulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 53, 53, 0.12);
+  }
+
+  50% {
+    box-shadow: 0 0 0 5px rgba(220, 53, 53, 0.16);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .urgent {
+    animation: none;
+  }
 }
 
 .high {
