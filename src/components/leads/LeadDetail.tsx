@@ -19,6 +19,7 @@ type Lead = {
   priority: string | null;
   status: string | null;
   created_at: string;
+  notes: string | null;
 };
 
 export default function LeadDetail({ id }: LeadDetailProps) {
@@ -30,8 +31,11 @@ export default function LeadDetail({ id }: LeadDetailProps) {
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingNotes, setSavingNotes] = useState(false);
   const [error, setError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
+  const [notesMessage, setNotesMessage] = useState("");
+  const [notesError, setNotesError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +47,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
       const { data, error } = await supabase
         .from("leads")
         .select(
-          "id, name, email, phone, service, priority, status, created_at"
+          "id, name, email, phone, service, priority, status, created_at, notes"
         )
         .eq("id", id)
         .maybeSingle();
@@ -62,6 +66,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
         setLead(customer);
         setStatus(customer.status || "New");
         setPriority(customer.priority || "Normal");
+        setNotes(customer.notes || "");
       }
 
       setLoading(false);
@@ -90,7 +95,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
       })
       .eq("id", lead.id)
       .select(
-        "id, name, email, phone, service, priority, status, created_at"
+        "id, name, email, phone, service, priority, status, created_at, notes"
       )
       .single();
 
@@ -107,6 +112,34 @@ export default function LeadDetail({ id }: LeadDetailProps) {
     }
 
     setSaving(false);
+  }
+
+  async function saveNotes() {
+    if (!lead || savingNotes) return;
+
+    setSavingNotes(true);
+    setNotesError("");
+    setNotesMessage("");
+
+    const { error } = await supabase
+      .from("leads")
+      .update({
+        notes,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", lead.id);
+
+    if (error) {
+      console.error("Failed to save notes:", error);
+      setNotesError(error.message);
+    } else {
+      setLead((current) =>
+        current ? { ...current, notes } : current
+      );
+      setNotesMessage("Notes saved successfully.");
+    }
+
+    setSavingNotes(false);
   }
 
   if (loading) {
@@ -144,6 +177,8 @@ export default function LeadDetail({ id }: LeadDetailProps) {
   const hasChanges =
     status !== (lead.status || "New") ||
     priority !== (lead.priority || "Normal");
+
+  const hasNoteChanges = notes !== (lead.notes || "");
 
   return (
     <div className={styles.page}>
@@ -233,14 +268,31 @@ export default function LeadDetail({ id }: LeadDetailProps) {
             <textarea
               className={styles.notes}
               value={notes}
-              onChange={(event) => setNotes(event.target.value)}
+              onChange={(event) => {
+                setNotes(event.target.value);
+                setNotesMessage("");
+                setNotesError("");
+              }}
               placeholder="Add important details about this customer..."
               rows={4}
             />
 
-            <p className={styles.noteHint}>
-              Notes are temporarily stored in this page.
-            </p>
+            <button
+              type="button"
+              className={styles.saveButton}
+              onClick={saveNotes}
+              disabled={savingNotes || !hasNoteChanges}
+            >
+              {savingNotes ? "Saving notes..." : "Save notes"}
+            </button>
+
+            {notesMessage && (
+              <p className={styles.saveSuccess}>{notesMessage}</p>
+            )}
+
+            {notesError && (
+              <p className={styles.saveError}>{notesError}</p>
+            )}
           </section>
         </div>
 
@@ -269,15 +321,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
 
             <label className={styles.controlLabel}>
               Priority
-
               <select
-                className={
-                  priority === "Urgent"
-                    ? styles.priorityUrgent
-                    : priority === "High"
-                      ? styles.priorityHigh
-                      : styles.priorityNormal
-                }
                 value={priority}
                 onChange={(event) => {
                   setPriority(event.target.value);
@@ -288,7 +332,6 @@ export default function LeadDetail({ id }: LeadDetailProps) {
                 <option>High</option>
                 <option>Normal</option>
               </select>
-
             </label>
 
             <button
@@ -304,9 +347,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
               <p className={styles.saveSuccess}>{saveMessage}</p>
             )}
 
-            {error && (
-              <p className={styles.saveError}>{error}</p>
-            )}
+            {error && <p className={styles.saveError}>{error}</p>}
           </section>
 
           <section className={styles.aiCard}>
