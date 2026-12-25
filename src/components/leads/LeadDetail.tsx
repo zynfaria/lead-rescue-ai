@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
 import styles from "./LeadDetail.module.css";
 
 type LeadDetailProps = {
@@ -21,6 +22,8 @@ type Lead = {
 };
 
 export default function LeadDetail({ id }: LeadDetailProps) {
+  const supabase = useMemo(() => createClient(), []);
+
   const [lead, setLead] = useState<Lead | null>(null);
   const [status, setStatus] = useState("New");
   const [priority, setPriority] = useState("Normal");
@@ -46,6 +49,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
       if (cancelled) return;
 
       if (error) {
+        console.error("Failed to fetch customer:", error);
         setError(error.message);
         setLead(null);
       } else if (!data) {
@@ -67,7 +71,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, supabase]);
 
   if (loading) {
     return (
@@ -82,7 +86,7 @@ export default function LeadDetail({ id }: LeadDetailProps) {
       <div className={styles.notFound}>
         <h2>Unable to load customer</h2>
         <p>{error || "Customer record not found."}</p>
-        <a href="/dashboard/leads">Back to all leads</a>
+        <Link href="/dashboard/leads">Back to all leads</Link>
       </div>
     );
   }
@@ -101,9 +105,9 @@ export default function LeadDetail({ id }: LeadDetailProps) {
 
   return (
     <div className={styles.page}>
-      <a href="/dashboard/leads" className={styles.backLink}>
+      <Link href="/dashboard/leads" className={styles.backLink}>
         ← Back to all leads
-      </a>
+      </Link>
 
       <div className={styles.heading}>
         <div>
